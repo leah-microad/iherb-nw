@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iHerb Market Price Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f7f7f5;
+  --surface: #fff;
+  --text: #1a1a18;
+  --text2: #6b6b66;
+  --accent: #2d6a2d;
+  --accent-bg: #e8f5e8;
+  --border: #e4e4e0;
+  --mono: 'DM Mono', monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; }
+.topbar { background: var(--surface); border-bottom: 2px solid var(--border); padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 50; }
+.logo { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: 16px; }
+.market-tabs { display: flex; gap: 8px; }
+.tab { padding: 10px 18px; border: 2px solid var(--border); background: var(--surface); border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 14px; transition: all .2s; }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tab:hover { background: var(--accent-bg); }
+.main { padding: 2rem; max-width: 1600px; margin: 0 auto; }
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.control-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 1.5rem; }
+.control-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 10px; }
+.control-group { display: flex; flex-direction: column; }
+.control-label { font-size: 11px; text-transform: uppercase; color: var(--text2); margin-bottom: 5px; font-weight: 600; }
+.control-input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-family: var(--mono); font-size: 13px; }
+.brand-selector { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; }
+.editable { cursor: pointer; position: relative; }
+.editable:hover { background: rgba(45, 106, 45, 0.05); }
+.editable input { width: 100%; padding: 4px; border: 1px solid var(--accent); border-radius: 4px; font-family: inherit; font-size: inherit; }
+.col-iherb { background: #fafaf8; }
+.col-coupang { background: #f5f5f3; }
+.col-shopee { background: #f0f0ee; }
+.col-analysis { background: #faf8f3; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+.stat-card { background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 8px; padding: 12px; }
+.stat-label { font-size: 11px; color: var(--text2); text-transform: uppercase; margin-bottom: .3rem; }
+.stat-val { font-family: var(--mono); font-size: 24px; font-weight: 600; color: var(--accent); }
+.section { margin-bottom: 2rem; }
+.section-title { font-size: 12px; text-transform: uppercase; color: var(--text2); letter-spacing: 1px; margin-bottom: 1rem; font-weight: 600; }
+.tbl-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead th { background: #f3f3f1; padding: 10px 8px; text-align: left; font-weight: 600; border-bottom: 1px solid var(--border); font-size: 10px; text-transform: uppercase; color: var(--text2); }
+tbody td { padding: 8px; border-bottom: 1px solid var(--border); }
+tbody tr:hover { background: #fafaf8; }
+td.product { font-weight: 500; }
+td.price { font-family: var(--mono); font-weight: 600; color: var(--accent); text-align: right; }
+td.sales { font-family: var(--mono); color: var(--text2); font-size: 11px; }
+td.num { font-family: var(--mono); text-align: right; }
+td.recommendation { font-weight: 600; text-align: center; }
+td.rec-good { background: #dcfce7; color: #166534; }
+td.rec-warn { background: #fef3c7; color: #92400e; }
+td.rec-bad { background: #fee2e2; color: #991b1b; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: 600; }
+.badge-100k { background: #fee2e2; color: #991b1b; }
+.badge-50k { background: #fef3c7; color: #92400e; }
+.badge-10k { background: #dbeafe; color: #0c4a6e; }
+.badge-5k { background: #dcfce7; color: #166534; }
+.badge-1k { background: #e0e7ff; color: #3730a3; }
+.badge-new { background: #e0e7ff; color: #3730a3; }
+.notes { background: #fffbeb; border-left: 4px solid #b45309; padding: 12px; border-radius: 6px; margin-top: 2rem; font-size: 12px; color: #92400e; }
+.hidden { display: none; }
+.update-date { color: var(--text2); font-size: 11px; margin-top: 1rem; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div style="background: var(--accent); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 700;">iHerb</div>
+    <div>Market Price Monitor</div>
+  </div>
+  <div class="market-tabs">
+    <button class="tab active" onclick="switchMarket('tw')">🇹🇼 Taiwan</button>
+    <button class="tab" onclick="switchMarket('hk')">🇭🇰 Hong Kong</button>
+    <button class="tab" onclick="switchMarket('sg')">🇸🇬 Singapore</button>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Taiwan -->
+  <div id="tw-section" class="section">
+    <div class="section-title">🇹🇼 Taiwan Market (TWD)</div>
+    <div class="control-panel">
+      <div class="control-row">
+        <div class="control-group">
+          <label class="control-label">Brand</label>
+          <input type="text" id="tw-brand" class="brand-selector" value="Nature's Way" onchange="updateTW()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">iHerb Discount %</label>
+          <input type="number" id="tw-iherb-disc" class="control-input" value="0" min="0" max="100" onchange="updateTW()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Coupang Discount %</label>
+          <input type="number" id="tw-coupang-disc" class="control-input" value="0" min="0" max="100" onchange="updateTW()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Shopee Discount %</label>
+          <input type="number" id="tw-shopee-disc" class="control-input" value="0" min="0" max="100" onchange="updateTW()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Export</label>
+          <button onclick="exportToGoogleSheets('tw')" style="padding:8px 15px; background:#4CAF50; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:600;">📊 Google Sheets</button>
+        </div>
+      </div>
+    </div>
+    <div class="stats" id="tw-stats"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="min-width:80px">Brand</th>
+            <th style="min-width:200px">Product Name</th>
+            <th style="min-width:100px">Product Code</th>
+            <th colspan="3" style="text-align:center;">iHerb (NT$)</th>
+            <th colspan="3" style="text-align:center;">Coupang (NT$)</th>
+            <th colspan="3" style="text-align:center;">Analysis</th>
+            <th style="min-width:60px">Sales</th>
+            <th style="min-width:40px">Delete</th>
+          </tr>
+          <tr>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Lowest</th>
+            <th style="text-align:right;">vs Final</th>
+            <th style="text-align:center;">Assess</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tw-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Hong Kong -->
+  <div id="hk-section" class="section hidden">
+    <div class="section-title">🇭🇰 Hong Kong Market (HKD)</div>
+    <div class="control-panel">
+      <div class="control-row">
+        <div class="control-group">
+          <label class="control-label">Brand</label>
+          <input type="text" id="hk-brand" class="brand-selector" value="Doctor's Best" onchange="updateHK()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">iHerb Discount %</label>
+          <input type="number" id="hk-iherb-disc" class="control-input" value="0" min="0" max="100" onchange="updateHK()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">HKTVmall Discount %</label>
+          <input type="number" id="hk-hktv-disc" class="control-input" value="0" min="0" max="100" onchange="updateHK()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Shopee Discount %</label>
+          <input type="number" id="hk-shopee-disc" class="control-input" value="0" min="0" max="100" onchange="updateHK()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Export</label>
+          <button onclick="exportToGoogleSheets('hk')" style="padding:8px 15px; background:#4CAF50; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:600;">📊 Google Sheets</button>
+        </div>
+      </div>
+    </div>
+    <div class="stats" id="hk-stats"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="min-width:80px">Brand</th>
+            <th style="min-width:200px">Product Name</th>
+            <th style="min-width:100px">Product Code</th>
+            <th colspan="3" style="text-align:center;">iHerb (HKD)</th>
+            <th colspan="3" style="text-align:center;">HKTVmall (HKD)</th>
+            <th colspan="3" style="text-align:center;">Shopee (HKD)</th>
+            <th colspan="3" style="text-align:center;">Analysis</th>
+            <th style="min-width:60px">Sales</th>
+            <th style="min-width:40px">Delete</th>
+          </tr>
+          <tr>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Lowest</th>
+            <th style="text-align:right;">vs Final</th>
+            <th style="text-align:center;">Assess</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="hk-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Singapore -->
+  <div id="sg-section" class="section hidden">
+    <div class="section-title">🇸🇬 Singapore Market (SGD)</div>
+    <div class="control-panel">
+      <div class="control-row">
+        <div class="control-group">
+          <label class="control-label">Brand</label>
+          <input type="text" id="sg-brand" class="brand-selector" value="Doctor's Best" onchange="updateSG()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">iHerb Discount %</label>
+          <input type="number" id="sg-iherb-disc" class="control-input" value="0" min="0" max="100" onchange="updateSG()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Shopee Discount %</label>
+          <input type="number" id="sg-shopee-disc" class="control-input" value="0" min="0" max="100" onchange="updateSG()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Lazada Discount %</label>
+          <input type="number" id="sg-lazada-disc" class="control-input" value="0" min="0" max="100" onchange="updateSG()">
+        </div>
+        <div class="control-group">
+          <label class="control-label">Export</label>
+          <button onclick="exportToGoogleSheets('sg')" style="padding:8px 15px; background:#4CAF50; color:white; border:none; border-radius:6px; cursor:pointer; font-weight:600;">📊 Google Sheets</button>
+        </div>
+      </div>
+    </div>
+    <div class="stats" id="sg-stats"></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="min-width:80px">Brand</th>
+            <th style="min-width:200px">Product Name</th>
+            <th style="min-width:100px">Product Code</th>
+            <th colspan="3" style="text-align:center;">iHerb (SGD)</th>
+            <th colspan="3" style="text-align:center;">Shopee (SGD)</th>
+            <th colspan="3" style="text-align:center;">Lazada (SGD)</th>
+            <th colspan="3" style="text-align:center;">Analysis</th>
+            <th style="min-width:60px">Sales</th>
+            <th style="min-width:40px">Delete</th>
+          </tr>
+          <tr>
+            <th></th>
+            <th></th>
+            <th></th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Price</th>
+            <th style="text-align:right;">Disc%</th>
+            <th style="text-align:right;">Final</th>
+            <th style="text-align:right;">Lowest</th>
+            <th style="text-align:right;">vs Final</th>
+            <th style="text-align:center;">Assess</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="sg-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="notes">
+    📌 <strong>How it Works</strong><br>
+    ✅ Enter discount % → System calculates final prices automatically<br>
+    ✅ Competitive analysis based on discounted prices<br>
+    ⏳ Competitor prices can be edited directly in the table<br>
+    • TW: Coupang + Shopee<br>
+    • HK: HKTVmall + Shopee<br>
+    • SG: Shopee + Lazada
+  </div>
+
+  <div class="update-date">Last updated: 2026-05-14</div>
+</div>
+
+<script>
+// Taiwan (23 products) - Nature's Way Products sorted by sales volume (highest to lowest)
+let tw_data = [
+  // === 10K+ Sales ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Gummies, Strawberry, 60 Gummies", prod_code: "NWY-11534", iherb: 410, coupang: 340, disc: {coupang: 5}, sales: "10K+", badge: "10k" },
+
+  // === 5K+ Sales ===
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Mint, 16 fl oz (480 ml)", prod_code: "NWY-03501", iherb: 455, coupang: 440, disc: {coupang: 5}, sales: "5K+", badge: "5k" },
+  { brand: "Nature's Way", name: "Alive! Children's Chewable Multivitamin, 90 Tablets", prod_code: "NWY-15789", iherb: 545, coupang: null, sales: "5K+", badge: "5k" },
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Unflavored, 16 fl oz (480 ml)", prod_code: "NWY-03502", iherb: 455, coupang: null, sales: "5K+", badge: "5k" },
+  { brand: "Nature's Way", name: "Alive! Children's Chewable Multivitamin, 60 Tablets", prod_code: "NWY-15788", iherb: 358, coupang: null, sales: "5K+", badge: "5k" },
+
+  // === 1K+ Sales (iHerb products) ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Premium Gummy, Strawberry, 60 Gummies", prod_code: "NWY-11973", iherb: 601, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Women's Ultra Multivitamin, 60 Tablets", prod_code: "NWY-15686", iherb: 781, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Ultra 50+, 60 Tablets", prod_code: "NWY-15692", iherb: 781, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Vitex Fruit, 100 Tablets", prod_code: "NWY-11750", iherb: 307, coupang: 270, disc: {coupang: 3}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Kids, 120 Tablets", prod_code: "NWY-15786", iherb: 517, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Women, 75 Tablets", prod_code: "NWY-15897", iherb: 574, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "CalmAid, 80 mg, 30 Softgels", prod_code: "NWY-15819", iherb: 574, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Blood Sugar Manager, 90 Tablets", prod_code: "NWY-79200", iherb: 481, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Choline, 500 mg, 100 Tablets", prod_code: "NWY-40460", iherb: 423, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Sambucus, Black Elderberry, 60 Lozenges", prod_code: "NWY-10468", iherb: 655, coupang: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Niacin, Non-Flush, 500 mg, 100 Capsules", prod_code: "NWY-40480", iherb: 248, coupang: null, sales: "1K+", badge: "1k" },
+
+  // === Coupang Products (some with iHerb availability) ===
+  { brand: "Nature's Way", name: "Zinc Gummy, 120 Gummies", prod_code: "NWY-13701", iherb: 616, coupang: 500, disc: {coupang: 8}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Berberine with Cinnamon, 60 Capsules", prod_code: "NWY-15044", iherb: 791, coupang: 590, disc: {coupang: 5}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Children's Chewable Multivitamin, 120 Tablets", prod_code: "NWY-15786", iherb: 517, coupang: 400, disc: {coupang: 0}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Hops Flowers, 100 Capsules", prod_code: "NWY-14155", iherb: 259, coupang: 210, disc: {coupang: 0}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Zinc Chelate, 30 mg, 100 Tablets (3 Pack)", prod_code: "NWY-41091", iherb: 249, coupang: 217, disc: {coupang: 3}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Horsetail Grass, 440 mg, 100 Vegan Capsules", prod_code: "NWY-14300", iherb: 387, coupang: 290, disc: {coupang: 0}, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Sambucus® Kids, Immune Gummy with Zinc & Vitamin C, 60 Gummies", prod_code: "NWY-12285", iherb: 655, coupang: 550, disc: {coupang: 18}, sales: "1K+", badge: "1k" }
+];
+
+// Hong Kong (16 products) - Nature's Way Products sorted by sales volume (highest to lowest)
+let hk_data = [
+  // === 10K+ Sales ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Gummies, Strawberry, 60 Gummies", prod_code: "NWY-11534", iherb: 94.11, hktv: null, shopee: null, sales: "10K+", badge: "10k" },
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Mint, 16 fl oz (480 ml)", prod_code: "NWY-03501", iherb: 104.30, hktv: null, shopee: null, sales: "10K+", badge: "10k" },
+
+  // === 7.5K Sales (New) ===
+  { brand: "Nature's Way", name: "Alive! Kids, Premium Gummy Multivitamin, 90 Gummies", prod_code: "NWY-15789", iherb: 124.98, hktv: null, shopee: null, sales: "7.5K+", badge: "5k" },
+
+  // === 5K+ Sales ===
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Unflavored, 16 fl oz (480 ml)", prod_code: "NWY-03502", iherb: 104.31, hktv: null, shopee: null, sales: "5K+", badge: "5k" },
+
+  // === 4K Sales ===
+  { brand: "Nature's Way", name: "Alive! Kids, Gummy Multivitamin, Cherry, Orange & Grape, 60 Gummies", prod_code: "NWY-15788", iherb: 82.18, hktv: null, shopee: null, sales: "4K+", badge: "5k" },
+
+  // === 3K Sales ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Premium Gummy, Strawberry, 60 Gummies", prod_code: "NWY-11973", iherb: 137.79, hktv: null, shopee: null, sales: "3K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Women's Ultra Multivitamin, 60 Tablets", prod_code: "NWY-15686", iherb: 178.92, hktv: null, shopee: null, sales: "3K+", badge: "1k" },
+
+  // === 2K Sales ===
+  { brand: "Nature's Way", name: "Alive! Kids, Chewable Multivitamin, Ages 2+, Orange & Berry Fruit, 120 Chewable", prod_code: "NWY-15786", iherb: 118.41, hktv: null, shopee: null, sales: "2K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Vitex Fruit, 400 mg, 100 Vegan Capsules", prod_code: "NWY-11750", iherb: 70.38, hktv: null, shopee: null, sales: "2K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Ultra 50+, 60 Tablets", prod_code: "NWY-15692", iherb: 178.92, hktv: null, shopee: null, sales: "2K+", badge: "1k" },
+
+  // === 1K+ Sales ===
+  { brand: "Nature's Way", name: "Alive! Women's Premium Gummy Multivitamin, Grape, Cherry & Blueberry Acai, 75 Gummies", prod_code: "NWY-15897", iherb: 131.53, hktv: null, shopee: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "CalmAid, Clinically Studied Lavender, 80 mg, 30 Softgels", prod_code: "NWY-15819", iherb: 131.49, hktv: null, shopee: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Blood Sugar Manager, 90 Capsules", prod_code: "NWY-79200", iherb: 110.33, hktv: null, shopee: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Choline, 500 mg, 100 Vegan Tablets", prod_code: "NWY-40460", iherb: 97.08, hktv: null, shopee: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Sambucus, Immune Gummy, Elderberry, 60 Gummies", prod_code: "NWY-10468", iherb: 150.16, hktv: null, shopee: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Concentrated, 90 Softgels", prod_code: "NWY-03501", iherb: 124.79, hktv: null, shopee: null, sales: "1K+", badge: "1k" }
+];
+
+// Singapore (16 products) - Nature's Way Products sorted by sales volume (highest to lowest)
+let sg_data = [
+  // === 10K+ Sales ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Gummies, Strawberry, 60 Gummies", prod_code: "NWY-11534", iherb: 17.44, shopee: null, lazada: null, sales: "10K+", badge: "10k" },
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Mint, 16 fl oz (480 ml)", prod_code: "NWY-03501", iherb: 20.09, shopee: null, lazada: null, sales: "10K+", badge: "10k" },
+
+  // === 7K Sales ===
+  { brand: "Nature's Way", name: "Alive! Kids, Premium Gummy Multivitamin, Cherry, Grape & Orange, 90 Gummies", prod_code: "NWY-15789", iherb: 23.20, shopee: null, lazada: null, sales: "7K+", badge: "5k" },
+
+  // === 5K+ Sales ===
+  { brand: "Nature's Way", name: "Chlorofresh, Liquid Chlorophyll, Unflavored, 16 fl oz (480 ml)", prod_code: "NWY-03502", iherb: 20.11, shopee: null, lazada: null, sales: "5K+", badge: "5k" },
+
+  // === 4K Sales ===
+  { brand: "Nature's Way", name: "Alive! Kids, Gummy Multivitamin, Cherry, Orange & Grape, 60 Gummies", prod_code: "NWY-15788", iherb: 15.26, shopee: null, lazada: null, sales: "4K+", badge: "5k" },
+
+  // === 3K Sales ===
+  { brand: "Nature's Way", name: "Alive! Hair, Skin & Nails Premium Gummy, Strawberry, 60 Gummies", prod_code: "NWY-11973", iherb: 25.29, shopee: null, lazada: null, sales: "3K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Women's Ultra Multivitamin, 60 Tablets", prod_code: "NWY-15686", iherb: 32.51, shopee: null, lazada: null, sales: "3K+", badge: "1k" },
+
+  // === 2K Sales ===
+  { brand: "Nature's Way", name: "Vitex Fruit, 400 mg, 100 Vegan Capsules", prod_code: "NWY-11750", iherb: 12.82, shopee: null, lazada: null, sales: "2K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Kids, Chewable Multivitamin, Ages 2+, Orange & Berry Fruit, 120 Chewable", prod_code: "NWY-15789", iherb: 21.85, shopee: null, lazada: null, sales: "2K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Alive! Ultra 50+, 60 Tablets", prod_code: "NWY-15692", iherb: 32.50, shopee: null, lazada: null, sales: "2K+", badge: "1k" },
+
+  // === 1K+ Sales ===
+  { brand: "Nature's Way", name: "Alive! Women's Premium Gummy Multivitamin, Grape, Cherry & Blueberry Acai, 75 Gummies", prod_code: "NWY-15897", iherb: 24.27, shopee: null, lazada: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "CalmAid, Clinically Studied Lavender, 80 mg, 30 Softgels", prod_code: "NWY-15819", iherb: 23.75, shopee: null, lazada: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Blood Sugar Manager, 90 Capsules", prod_code: "NWY-79200", iherb: 19.99, shopee: null, lazada: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Choline, 500 mg, 100 Vegan Tablets", prod_code: "NWY-40460", iherb: 17.90, shopee: null, lazada: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Sambucus, Immune Gummy, Elderberry, 60 Gummies", prod_code: "NWY-10468", iherb: 27.47, shopee: null, lazada: null, sales: "1K+", badge: "1k" },
+  { brand: "Nature's Way", name: "Niacinamide, Non-Flushing, 500 mg, 100 Capsules", prod_code: "NWY-40480", iherb: 10.44, shopee: null, lazada: null, sales: "1K+", badge: "1k" }
+];
+
+function calcFinal(price, discount) {
+  if (!price) return null;
+  return (price * (1 - discount / 100)).toFixed(1);
+}
+
+function getLowestAndGap(iherb_final, platforms) {
+  let prices = [iherb_final];
+  platforms.forEach(p => { if (p !== null) prices.push(p); });
+  let lowest = Math.min(...prices);
+  let gap = lowest - iherb_final;
+  return { lowest, gap };
+}
+
+function getRecommendation(gap) {
+  if (gap > 100) return { text: '✓ Competitive', class: 'rec-good' };
+  if (gap >= 0) return { text: '⚠ Watch', class: 'rec-warn' };
+  return { text: '↓ Adjust', class: 'rec-bad' };
+}
+
+function editCell(idx, field) {
+  const input = event.target;
+  if (input.tagName === 'INPUT') return;
+  const val = input.textContent.trim();
+  input.innerHTML = `<input type="text" value="${val}" onblur="saveCellTW(${idx}, '${field}', this)" onkeydown="if(event.keyCode===13) { event.preventDefault(); saveCellTW(${idx}, '${field}', this); }">`;
+  input.querySelector('input').focus();
+}
+
+function saveCellTW(idx, field, input) {
+  const val = input.value;
+  tw_data[idx][field] = isNaN(val) ? val : parseFloat(val);
+  updateTW();
+}
+
+function updateDiscountTW(idx, platform) {
+  const val = event.target.value;
+  if (!tw_data[idx]['disc']) tw_data[idx]['disc'] = {};
+  tw_data[idx]['disc'][platform] = parseInt(val) || 0;
+  updateTW();
+}
+
+function updatePriceTW(idx, field) {
+  const val = event.target.value;
+  tw_data[idx][field] = val === '' ? null : parseFloat(val);
+  updateTW();
+}
+
+function updateDiscountHK(idx, platform) {
+  const val = event.target.value;
+  if (!hk_data[idx]['disc']) hk_data[idx]['disc'] = {};
+  hk_data[idx]['disc'][platform] = parseInt(val) || 0;
+  updateHK();
+}
+
+function updatePriceHK(idx, field) {
+  const val = event.target.value;
+  hk_data[idx][field] = val === '' ? null : parseFloat(val);
+  updateHK();
+}
+
+function updateDiscountSG(idx, platform) {
+  const val = event.target.value;
+  if (!sg_data[idx]['disc']) sg_data[idx]['disc'] = {};
+  sg_data[idx]['disc'][platform] = parseInt(val) || 0;
+  updateSG();
+}
+
+function updatePriceSG(idx, field) {
+  const val = event.target.value;
+  sg_data[idx][field] = val === '' ? null : parseFloat(val);
+  updateSG();
+}
+
+function renderTableTW(data) {
+  const tbody = document.getElementById('tw-tbody');
+  const iherb_disc = parseInt(document.getElementById('tw-iherb-disc').value) || 0;
+  const coupang_disc = parseInt(document.getElementById('tw-coupang-disc').value) || 0;
+  const shopee_disc = parseInt(document.getElementById('tw-shopee-disc').value) || 0;
+  const brand = document.getElementById('tw-brand').value;
+
+  tbody.innerHTML = data.map((p, idx) => {
+    // Use individual discount or global discount
+    const ih_d = (p.disc?.iherb !== undefined) ? p.disc.iherb : iherb_disc;
+    const cp_d = (p.disc?.coupang !== undefined) ? p.disc.coupang : coupang_disc;
+    const sp_d = (p.disc?.shopee !== undefined) ? p.disc.shopee : shopee_disc;
+
+    const iherb_final = p.iherb ? calcFinal(p.iherb, ih_d) : null;
+    const coupang_final = p.coupang ? calcFinal(p.coupang, cp_d) : null;
+
+    let prices = [];
+    if (iherb_final) prices.push(parseFloat(iherb_final));
+    if (coupang_final) prices.push(parseFloat(coupang_final));
+
+    let lowest = prices.length > 0 ? Math.min(...prices) : 0;
+    let iherb_for_gap = iherb_final ? parseFloat(iherb_final) : (coupang_final ? parseFloat(coupang_final) : 0);
+    let gap = iherb_final ? lowest - iherb_for_gap : 0;
+    const rec = iherb_final ? getRecommendation(gap) : { text: '—', class: '' };
+
+    // Calculate iHerb original price vs lowest and final price vs lowest
+    const price_vs_lowest = p.iherb ? p.iherb - lowest : null;
+    const final_vs_lowest = iherb_final ? parseFloat(iherb_final) - lowest : null;
+
+    return `<tr>
+      <td class="editable" onclick="editCell(${idx}, 'brand')" style="cursor:pointer; background:#f9f9f9;">${p.brand || brand}</td>
+      <td class="product editable" onclick="editCell(${idx}, 'name')" style="cursor:pointer;">${p.name}</td>
+      <td class="editable" onclick="editCell(${idx}, 'prod_code')" style="cursor:pointer; font-family:var(--mono); font-size:11px; background:#f5f5f5;">${p.prod_code || '—'}</td>
+      <td class="num col-iherb editable" onclick="editCell(${idx}, 'iherb')" style="cursor:pointer;">${p.iherb ? p.iherb : '—'}</td>
+      <td class="num col-iherb"><input type="number" min="0" max="100" value="${ih_d}" onchange="updateDiscountTW(${idx}, 'iherb')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="price col-iherb">${iherb_final ? iherb_final : '—'}</td>
+      <td class="num col-coupang editable" onclick="editCell(${idx}, 'coupang')" style="cursor:pointer;">${p.coupang ? (p.coupang % 1 === 0 ? p.coupang : p.coupang.toFixed(1)) : '—'}</td>
+      <td class="num col-coupang"><input type="number" min="0" max="100" value="${cp_d}" onchange="updateDiscountTW(${idx}, 'coupang')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="num col-coupang">${coupang_final ? coupang_final : '—'}</td>
+      <td class="price col-analysis">${prices.length > 0 ? lowest.toFixed(1) : '—'}</td>
+      <td class="num col-analysis">${final_vs_lowest !== null ? (final_vs_lowest >= 0 ? '+' : '') + final_vs_lowest.toFixed(0) : '—'}</td>
+      <td class="recommendation col-analysis ${rec.class}">${rec.text}</td>
+      <td class="sales"><span class="badge badge-${p.badge}">${p.sales}</span></td>
+      <td style="text-align:center; color:#d32f2f; cursor:pointer; font-weight:bold; font-size:16px;" onclick="deleteRowTW(${idx})" title="Delete">×</td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteRowTW(idx) {
+  if (confirm('確定要刪除此產品嗎？')) {
+    tw_data.splice(idx, 1);
+    updateTW();
+  }
+}
+
+function editCellHK(idx, field) {
+  const input = event.target;
+  if (input.tagName === 'INPUT') return;
+  const val = input.textContent.trim();
+  input.innerHTML = `<input type="text" value="${val}" onblur="saveCellHK(${idx}, '${field}', this)" onkeydown="if(event.keyCode===13) { event.preventDefault(); saveCellHK(${idx}, '${field}', this); }">`;
+  input.querySelector('input').focus();
+}
+
+function saveCellHK(idx, field, input) {
+  const val = input.value;
+  hk_data[idx][field] = isNaN(val) ? val : parseFloat(val);
+  updateHK();
+}
+
+function renderTableHK(data) {
+  const tbody = document.getElementById('hk-tbody');
+  const iherb_disc = parseInt(document.getElementById('hk-iherb-disc').value) || 0;
+  const hktv_disc = parseInt(document.getElementById('hk-hktv-disc').value) || 0;
+  const shopee_disc = parseInt(document.getElementById('hk-shopee-disc').value) || 0;
+  const brand = document.getElementById('hk-brand').value;
+
+  tbody.innerHTML = data.map((p, idx) => {
+    // Use individual discount or global discount
+    const ih_d = (p.disc?.iherb !== undefined) ? p.disc.iherb : iherb_disc;
+    const hk_d = (p.disc?.hktv !== undefined) ? p.disc.hktv : hktv_disc;
+    const sp_d = (p.disc?.shopee !== undefined) ? p.disc.shopee : shopee_disc;
+
+    const iherb_final = p.iherb ? calcFinal(p.iherb, ih_d) : null;
+    const hktv_final = p.hktv ? calcFinal(p.hktv, hk_d) : null;
+    const shopee_final = p.shopee ? calcFinal(p.shopee, sp_d) : null;
+
+    let prices = [];
+    if (iherb_final) prices.push(parseFloat(iherb_final));
+    if (hktv_final) prices.push(parseFloat(hktv_final));
+    if (shopee_final) prices.push(parseFloat(shopee_final));
+
+    let lowest = prices.length > 0 ? Math.min(...prices) : 0;
+    let iherb_for_gap = iherb_final ? parseFloat(iherb_final) : (hktv_final ? parseFloat(hktv_final) : (shopee_final ? parseFloat(shopee_final) : 0));
+    let gap = iherb_final ? lowest - iherb_for_gap : 0;
+    const rec = iherb_final ? getRecommendation(gap) : { text: '—', class: '' };
+
+    // Calculate iHerb original price vs lowest and final price vs lowest
+    const price_vs_lowest = p.iherb ? p.iherb - lowest : null;
+    const final_vs_lowest = iherb_final ? parseFloat(iherb_final) - lowest : null;
+
+    return `<tr>
+      <td class="editable" onclick="editCellHK(${idx}, 'brand')" style="cursor:pointer; background:#f9f9f9;">${p.brand || brand}</td>
+      <td class="product editable" onclick="editCellHK(${idx}, 'name')" style="cursor:pointer;">${p.name}</td>
+      <td class="editable" onclick="editCellHK(${idx}, 'prod_code')" style="cursor:pointer; font-family:var(--mono); font-size:11px; background:#f5f5f5;">${p.prod_code || '—'}</td>
+      <td class="num col-iherb editable" onclick="editCellHK(${idx}, 'iherb')" style="cursor:pointer;">${p.iherb ? p.iherb.toFixed(2) : '—'}</td>
+      <td class="num col-iherb"><input type="number" min="0" max="100" value="${ih_d}" onchange="updateDiscountHK(${idx}, 'iherb')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="price col-iherb">${iherb_final ? iherb_final : '—'}</td>
+      <td class="num col-coupang editable" onclick="editCellHK(${idx}, 'hktv')" style="cursor:pointer;">${p.hktv ? p.hktv.toFixed(2) : '—'}</td>
+      <td class="num col-coupang"><input type="number" min="0" max="100" value="${hk_d}" onchange="updateDiscountHK(${idx}, 'hktv')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="num col-coupang">${hktv_final ? hktv_final : '—'}</td>
+      <td class="num col-shopee editable" onclick="editCellHK(${idx}, 'shopee')" style="cursor:pointer;">${p.shopee ? p.shopee.toFixed(2) : '—'}</td>
+      <td class="num col-shopee"><input type="number" min="0" max="100" value="${sp_d}" onchange="updateDiscountHK(${idx}, 'shopee')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="num col-shopee">${shopee_final ? shopee_final : '—'}</td>
+      <td class="price col-analysis">${prices.length > 0 ? lowest.toFixed(1) : '—'}</td>
+      <td class="num col-analysis">${final_vs_lowest !== null ? (final_vs_lowest >= 0 ? '+' : '') + final_vs_lowest.toFixed(1) : '—'}</td>
+      <td class="recommendation col-analysis ${rec.class}">${rec.text}</td>
+      <td class="sales"><span class="badge badge-${p.badge}">${p.sales}</span></td>
+      <td style="text-align:center; color:#d32f2f; cursor:pointer; font-weight:bold; font-size:16px;" onclick="deleteRowHK(${idx})" title="Delete">×</td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteRowHK(idx) {
+  if (confirm('確定要刪除此產品嗎？')) {
+    hk_data.splice(idx, 1);
+    updateHK();
+  }
+}
+
+function editCellSG(idx, field) {
+  const input = event.target;
+  if (input.tagName === 'INPUT') return;
+  const val = input.textContent.trim();
+  input.innerHTML = `<input type="text" value="${val}" onblur="saveCellSG(${idx}, '${field}', this)" onkeydown="if(event.keyCode===13) { event.preventDefault(); saveCellSG(${idx}, '${field}', this); }">`;
+  input.querySelector('input').focus();
+}
+
+function saveCellSG(idx, field, input) {
+  const val = input.value;
+  sg_data[idx][field] = isNaN(val) ? val : parseFloat(val);
+  updateSG();
+}
+
+function renderTableSG(data) {
+  const tbody = document.getElementById('sg-tbody');
+  const iherb_disc = parseInt(document.getElementById('sg-iherb-disc').value) || 0;
+  const shopee_disc = parseInt(document.getElementById('sg-shopee-disc').value) || 0;
+  const lazada_disc = parseInt(document.getElementById('sg-lazada-disc').value) || 0;
+  const brand = document.getElementById('sg-brand').value;
+
+  tbody.innerHTML = data.map((p, idx) => {
+    // Use individual discount or global discount
+    const ih_d = (p.disc?.iherb !== undefined) ? p.disc.iherb : iherb_disc;
+    const sp_d = (p.disc?.shopee !== undefined) ? p.disc.shopee : shopee_disc;
+    const lz_d = (p.disc?.lazada !== undefined) ? p.disc.lazada : lazada_disc;
+
+    const iherb_final = p.iherb ? calcFinal(p.iherb, ih_d) : null;
+    const shopee_final = p.shopee ? calcFinal(p.shopee, sp_d) : null;
+    const lazada_final = p.lazada ? calcFinal(p.lazada, lz_d) : null;
+
+    let prices = [];
+    if (iherb_final) prices.push(parseFloat(iherb_final));
+    if (shopee_final) prices.push(parseFloat(shopee_final));
+    if (lazada_final) prices.push(parseFloat(lazada_final));
+
+    let lowest = prices.length > 0 ? Math.min(...prices) : 0;
+    let iherb_for_gap = iherb_final ? parseFloat(iherb_final) : (shopee_final ? parseFloat(shopee_final) : (lazada_final ? parseFloat(lazada_final) : 0));
+    let gap = iherb_final ? lowest - iherb_for_gap : 0;
+    const rec = iherb_final ? getRecommendation(gap) : { text: '—', class: '' };
+
+    // Calculate iHerb original price vs lowest and final price vs lowest
+    const price_vs_lowest = p.iherb ? p.iherb - lowest : null;
+    const final_vs_lowest = iherb_final ? parseFloat(iherb_final) - lowest : null;
+
+    return `<tr>
+      <td class="editable" onclick="editCellSG(${idx}, 'brand')" style="cursor:pointer; background:#f9f9f9;">${p.brand || brand}</td>
+      <td class="product editable" onclick="editCellSG(${idx}, 'name')" style="cursor:pointer;">${p.name}</td>
+      <td class="editable" onclick="editCellSG(${idx}, 'prod_code')" style="cursor:pointer; font-family:var(--mono); font-size:11px; background:#f5f5f5;">${p.prod_code || '—'}</td>
+      <td class="num col-iherb editable" onclick="editCellSG(${idx}, 'iherb')" style="cursor:pointer;">${p.iherb ? p.iherb.toFixed(2) : '—'}</td>
+      <td class="num col-iherb"><input type="number" min="0" max="100" value="${ih_d}" onchange="updateDiscountSG(${idx}, 'iherb')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="price col-iherb">${iherb_final ? iherb_final : '—'}</td>
+      <td class="num col-shopee editable" onclick="editCellSG(${idx}, 'shopee')" style="cursor:pointer;">${p.shopee ? p.shopee.toFixed(2) : '—'}</td>
+      <td class="num col-shopee"><input type="number" min="0" max="100" value="${sp_d}" onchange="updateDiscountSG(${idx}, 'shopee')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="num col-shopee">${shopee_final ? shopee_final : '—'}</td>
+      <td class="num col-coupang editable" onclick="editCellSG(${idx}, 'lazada')" style="cursor:pointer;">${p.lazada ? p.lazada.toFixed(2) : '—'}</td>
+      <td class="num col-coupang"><input type="number" min="0" max="100" value="${lz_d}" onchange="updateDiscountSG(${idx}, 'lazada')" style="width:50px; border:1px solid #ccc; padding:2px;"></td>
+      <td class="num col-coupang">${lazada_final ? lazada_final : '—'}</td>
+      <td class="price col-analysis">${prices.length > 0 ? lowest.toFixed(1) : '—'}</td>
+      <td class="num col-analysis">${final_vs_lowest !== null ? (final_vs_lowest >= 0 ? '+' : '') + final_vs_lowest.toFixed(1) : '—'}</td>
+      <td class="recommendation col-analysis ${rec.class}">${rec.text}</td>
+      <td class="sales"><span class="badge badge-${p.badge}">${p.sales}</span></td>
+      <td style="text-align:center; color:#d32f2f; cursor:pointer; font-weight:bold; font-size:16px;" onclick="deleteRowSG(${idx})" title="Delete">×</td>
+    </tr>`;
+  }).join('');
+}
+
+function deleteRowSG(idx) {
+  if (confirm('確定要刪除此產品嗎？')) {
+    sg_data.splice(idx, 1);
+    updateSG();
+  }
+}
+
+function exportToGoogleSheets(market) {
+  let data, headers;
+
+  if (market === 'tw') {
+    data = tw_data;
+    headers = ['Brand', 'Product Name', 'Product Code', 'iHerb Price', 'iHerb Disc%', 'iHerb Final', 'Coupang Price', 'Coupang Disc%', 'Coupang Final', 'Shopee Price', 'Shopee Disc%', 'Shopee Final', 'Market Lowest', 'vs Final', 'Assessment'];
+  } else if (market === 'hk') {
+    data = hk_data;
+    headers = ['Brand', 'Product Name', 'Product Code', 'iHerb Price', 'iHerb Disc%', 'iHerb Final', 'HKTVmall Price', 'HKTVmall Disc%', 'HKTVmall Final', 'Shopee Price', 'Shopee Disc%', 'Shopee Final', 'Market Lowest', 'vs Final', 'Assessment'];
+  } else if (market === 'sg') {
+    data = sg_data;
+    headers = ['Brand', 'Product Name', 'Product Code', 'iHerb Price', 'iHerb Disc%', 'iHerb Final', 'Shopee Price', 'Shopee Disc%', 'Shopee Final', 'Lazada Price', 'Lazada Disc%', 'Lazada Final', 'Market Lowest', 'vs Final', 'Assessment'];
+  }
+
+  // Generate tab-separated data
+  let csv = headers.join('\t') + '\n';
+  data.forEach(row => {
+    let values = [
+      row.brand || '',
+      row.name || '',
+      row.prod_code || '',
+    ];
+
+    let iherb_final, prices = [];
+    let currency = market === 'tw' ? 'NT$' : (market === 'hk' ? 'HK$' : 'SG$');
+
+    if (market === 'tw') {
+      const ih_d = (row.disc?.iherb !== undefined) ? row.disc.iherb : (parseInt(document.getElementById('tw-iherb-disc').value) || 0);
+      const cp_d = (row.disc?.coupang !== undefined) ? row.disc.coupang : (parseInt(document.getElementById('tw-coupang-disc').value) || 0);
+      const sp_d = (row.disc?.shopee !== undefined) ? row.disc.shopee : (parseInt(document.getElementById('tw-shopee-disc').value) || 0);
+
+      iherb_final = row.iherb ? parseFloat(calcFinal(row.iherb, ih_d)) : null;
+      const cp_final = row.coupang ? parseFloat(calcFinal(row.coupang, cp_d)) : null;
+      const sp_final = row.shopee ? parseFloat(calcFinal(row.shopee, sp_d)) : null;
+
+      values.push(row.iherb || '', ih_d, iherb_final ? iherb_final.toFixed(1) : '');
+      values.push(row.coupang || '', cp_d, cp_final ? cp_final.toFixed(1) : '');
+      values.push(row.shopee || '', sp_d, sp_final ? sp_final.toFixed(1) : '');
+
+      if (iherb_final) prices.push(iherb_final);
+      if (cp_final) prices.push(cp_final);
+      if (sp_final) prices.push(sp_final);
+
+    } else if (market === 'hk') {
+      const ih_d = (row.disc?.iherb !== undefined) ? row.disc.iherb : (parseInt(document.getElementById('hk-iherb-disc').value) || 0);
+      const hk_d = (row.disc?.hktv !== undefined) ? row.disc.hktv : (parseInt(document.getElementById('hk-hktv-disc').value) || 0);
+      const sp_d = (row.disc?.shopee !== undefined) ? row.disc.shopee : (parseInt(document.getElementById('hk-shopee-disc').value) || 0);
+
+      iherb_final = row.iherb ? parseFloat(calcFinal(row.iherb, ih_d)) : null;
+      const hk_final = row.hktv ? parseFloat(calcFinal(row.hktv, hk_d)) : null;
+      const sp_final = row.shopee ? parseFloat(calcFinal(row.shopee, sp_d)) : null;
+
+      values.push(row.iherb || '', ih_d, iherb_final ? iherb_final.toFixed(1) : '');
+      values.push(row.hktv || '', hk_d, hk_final ? hk_final.toFixed(1) : '');
+      values.push(row.shopee || '', sp_d, sp_final ? sp_final.toFixed(1) : '');
+
+      if (iherb_final) prices.push(iherb_final);
+      if (hk_final) prices.push(hk_final);
+      if (sp_final) prices.push(sp_final);
+
+    } else if (market === 'sg') {
+      const ih_d = (row.disc?.iherb !== undefined) ? row.disc.iherb : (parseInt(document.getElementById('sg-iherb-disc').value) || 0);
+      const sp_d = (row.disc?.shopee !== undefined) ? row.disc.shopee : (parseInt(document.getElementById('sg-shopee-disc').value) || 0);
+      const lz_d = (row.disc?.lazada !== undefined) ? row.disc.lazada : (parseInt(document.getElementById('sg-lazada-disc').value) || 0);
+
+      iherb_final = row.iherb ? parseFloat(calcFinal(row.iherb, ih_d)) : null;
+      const sp_final = row.shopee ? parseFloat(calcFinal(row.shopee, sp_d)) : null;
+      const lz_final = row.lazada ? parseFloat(calcFinal(row.lazada, lz_d)) : null;
+
+      values.push(row.iherb || '', ih_d, iherb_final ? iherb_final.toFixed(1) : '');
+      values.push(row.shopee || '', sp_d, sp_final ? sp_final.toFixed(1) : '');
+      values.push(row.lazada || '', lz_d, lz_final ? lz_final.toFixed(1) : '');
+
+      if (iherb_final) prices.push(iherb_final);
+      if (sp_final) prices.push(sp_final);
+      if (lz_final) prices.push(lz_final);
+    }
+
+    // Calculate market lowest price, vs Final, assessment
+    let lowest = prices.length > 0 ? Math.min(...prices) : 0;
+    let final_vs_lowest = iherb_final ? parseFloat(iherb_final) - lowest : 0;
+    let gap = iherb_final ? lowest - iherb_final : 0;
+    let rec = '';
+    if (gap > 100) rec = '✓ Competitive';
+    else if (gap >= 0) rec = '⚠ Watch';
+    else rec = '↓ Adjust';
+
+    values.push(lowest > 0 ? lowest.toFixed(1) : '', final_vs_lowest !== 0 ? final_vs_lowest.toFixed(1) : '', rec);
+
+    csv += values.join('\t') + '\n';
+  });
+
+  // Copy to clipboard
+  navigator.clipboard.writeText(csv).then(() => {
+    alert('✅ Data copied to clipboard!\n\nPaste into your Google Sheet (Ctrl+V or Cmd+V)');
+  }).catch(() => {
+    alert('❌ Copy failed. Please try again.');
+  });
+}
+
+function renderStats(data, stats_id) {
+  const counts = { '100k': 0, '50k': 0, '10k': 0, '5k': 0, '1k': 0 };
+  data.forEach(p => counts[p.badge]++);
+  document.getElementById(stats_id).innerHTML = `
+    <div class="stat-card"><div class="stat-label">10K+ Sales</div><div class="stat-val">${counts['10k']}</div></div>
+    <div class="stat-card"><div class="stat-label">5K+ Sales</div><div class="stat-val">${counts['5k']}</div></div>
+    <div class="stat-card"><div class="stat-label">1K+ Sales</div><div class="stat-val">${counts['1k']}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Products</div><div class="stat-val">${data.length}</div></div>
+  `;
+}
+
+function switchMarket(market) {
+  document.getElementById('tw-section').classList.add('hidden');
+  document.getElementById('hk-section').classList.add('hidden');
+  document.getElementById('sg-section').classList.add('hidden');
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+
+  if (market === 'tw') {
+    document.getElementById('tw-section').classList.remove('hidden');
+    event.target.classList.add('active');
+    renderStats(tw_data, 'tw-stats');
+    renderTableTW(tw_data);
+  } else if (market === 'hk') {
+    document.getElementById('hk-section').classList.remove('hidden');
+    event.target.classList.add('active');
+    renderStats(hk_data, 'hk-stats');
+    renderTableHK(hk_data);
+  } else if (market === 'sg') {
+    document.getElementById('sg-section').classList.remove('hidden');
+    event.target.classList.add('active');
+    renderStats(sg_data, 'sg-stats');
+    renderTableSG(sg_data);
+  }
+}
+
+function updateTW() { renderTableTW(tw_data); }
+function updateHK() { renderTableHK(hk_data); }
+function updateSG() { renderTableSG(sg_data); }
+
+// Initialize
+renderStats(tw_data, 'tw-stats');
+renderTableTW(tw_data);
+renderStats(hk_data, 'hk-stats');
+renderTableHK(hk_data);
+renderStats(sg_data, 'sg-stats');
+renderTableSG(sg_data);
+</script>
+
+</body>
+</html>
